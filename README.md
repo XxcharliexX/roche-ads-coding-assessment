@@ -7,7 +7,7 @@ Pharmaverse SDTM, ADaM and TLG coding assessment, plus a Python GenAI question.
 | Folder | Question | Contents |
 |---|---|---|
 | [`question_1_sdtm/`](question_1_sdtm) | Q1: SDTM DS domain with {sdtm.oak} | Creation script, output dataset, log |
-| [`question_2_adam/`](question_2_adam) | Q2: ADaM ADSL with {admiral} | _to do_ |
+| [`question_2_adam/`](question_2_adam) | Q2: ADaM ADSL with {admiral} | Creation script, output dataset, log |
 | [`question_3_tlg/`](question_3_tlg) | Q3: TEAE summary table and plots | _to do_ |
 | [`question_4_python/`](question_4_python) | Q4: GenAI clinical data assistant | _to do_ |
 
@@ -50,3 +50,38 @@ folder as evidence the code ran without errors. A single script can also be run 
 
 The study controlled terminology (`metadata/sdtm_ct.csv`) is a copy of
 [pharmaverse/examples `metadata/sdtm_ct.csv`](https://github.com/pharmaverse/examples/blob/main/metadata/sdtm_ct.csv).
+
+## Question 2: ADaM ADSL
+
+**Script:** `create_adsl.R` builds ADSL from `pharmaversesdtm::dm` with {admiral}, following the admiral ADSL
+vignette, and adds the requested variables.
+**Output:** `output/adsl.rds`, `output/adsl.csv` (306 subjects). **Log:** `logs/`.
+
+**Derivations**
+| Variable | Rule | {admiral} function |
+|---|---|---|
+| AGEGR9, AGEGR9N | AGE < 18 → "<18" (1); 18–50 → "18 - 50" (2); > 50 → ">50" (3) | `derive_vars_cat()` |
+| TRTSDTM, TRTSTMF | First valid-dose EX record with a complete start date; missing hours/minutes imputed as 00, no flag if only seconds are missing | `derive_vars_dtm()`, `derive_vars_merged()` |
+| TRTEDTM, TRTETMF | Last valid-dose EX record with a complete end date (needed for LSTAVLDT) | `derive_vars_dtm()`, `derive_vars_merged()` |
+| ITTFL | "Y" if ARM is populated, else "N" | `derive_vars_cat()` |
+| LSTAVLDT | Latest of: complete VS date with a result, complete AE onset date, complete DS date, date part of TRTEDTM | `derive_vars_extreme_event()` |
+
+A valid dose is EXDOSE > 0, or EXDOSE = 0 with EXTRT containing "PLACEBO".
+
+**Notes on the data**
+- **ITTFL:** ARM is populated for every subject, including the 52 screen failures (ARM = "Screen Failure"), so
+  following the specification gives ITTFL = "Y" for all 306 subjects. I've followed the specification as written,
+  but it looks incorrect for this data (screen failures weren't randomized), so I would raise it with the
+  specification owner.
+- **AGEGR9:** the specification doesn't say whether "18 - 50" includes 50. I've treated it as inclusive at both
+  ends, which puts the one 50-year-old subject in "18 - 50" rather than ">50". This is worth confirming. The youngest
+  subject is 50, so the "<18" group is empty.
+- **TRTSDTM:** no times are collected in EX (all 591 EXSTDTC and EXENDTC values are dates only), so the imputation
+  is uniform: every treated subject has TRTSDTM at 00:00:00 with TRTSTMF = "H". R hides a 00:00:00 time when
+  printing, so `View()` shows only the date; the CSV writes the time out in full.
+- **TRTEDTM:** two treated subjects (01-705-1018, 01-705-1382) have no EX end date, so they have no TRTEDTM, and
+  LSTAVLDT comes from their other records. End times are imputed to 23:59:59, as in the admiral vignette.
+- **LSTAVLDT:** partial AE onset dates (26 records) and VS records with no result (8) are excluded, as specified.
+
+**Checks:** TRTSDTM and TRTEDTM match `pharmaverseadam::adsl` for all subjects, and LSTAVLDT matches an
+independent recalculation in {dplyr}.
