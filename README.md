@@ -8,7 +8,7 @@ Pharmaverse SDTM, ADaM and TLG coding assessment, plus a Python GenAI question.
 |---|---|---|
 | [`question_1_sdtm/`](question_1_sdtm) | Q1: SDTM DS domain with {sdtm.oak} | Creation script, output dataset, log |
 | [`question_2_adam/`](question_2_adam) | Q2: ADaM ADSL with {admiral} | Creation script, output dataset, log |
-| [`question_3_tlg/`](question_3_tlg) | Q3: TEAE summary table and plots | _to do_ |
+| [`question_3_tlg/`](question_3_tlg) | Q3: TEAE summary table and plots | Table and plot scripts, HTML table, two PNGs, logs |
 | [`question_4_python/`](question_4_python) | Q4: GenAI clinical data assistant | _to do_ |
 
 ## How to run
@@ -85,3 +85,29 @@ A valid dose is EXDOSE > 0, or EXDOSE = 0 with EXTRT containing "PLACEBO".
 
 **Checks:** TRTSDTM and TRTEDTM match `pharmaverseadam::adsl` for all subjects, and LSTAVLDT matches an
 independent recalculation in {dplyr}.
+
+## Question 3: TLG, adverse events reporting
+
+**Scripts**
+- `01_create_ae_summary_table.R`: TEAE summary table with {gtsummary}, based on FDA Table 10.
+- `02_create_visualizations.R`: the two plots with {ggplot2}.
+
+**Outputs** (`output/`): `ae_summary_table.html`, `ae_severity_by_treatment.png`, `top10_ae_incidence.png`.
+**Logs:** `logs/`.
+
+**Population:** safety population (SAFFL = "Y", 254 subjects: Placebo 86, Xanomeline High Dose 72, Xanomeline Low
+Dose 96) and treatment-emergent AEs (TRTEMFL = "Y"). Screen failures are not in the safety population.
+
+**Summary table**
+- Rows: System Organ Class (AESOC) with the reported terms (AETERM) nested beneath, plus an "Any TEAE" row.
+- Columns: actual treatment (ACTARM) and a Total column (`add_overall()`).
+- Cells: number of subjects with at least one event, n (%), with the safety population as the denominator.
+- Sorted by descending frequency (`sort_hierarchical()`).
+
+**Plots**
+- AE severity by treatment: stacked bar chart of the number of TEAEs by severity (AESEV) in each arm.
+- Top 10 AEs: percentage of subjects with each of the 10 most frequent reported terms, with exact
+  (Clopper-Pearson) 95% confidence intervals, calculated directly from the beta distribution.
+
+**Checks:** the table's N, "Any TEAE" and SOC/term counts match independent {dplyr} counts. There are no ties at the
+10th place of the top-10 plot (17 subjects vs 14 for the 11th term).
