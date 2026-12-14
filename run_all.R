@@ -18,3 +18,8 @@ axecute("question_3_tlg/01_create_ae_summary_table.R",
 axecute("question_3_tlg/02_create_visualizations.R",
         log_name = "02_create_visualizations.log",
         log_path = "question_3_tlg/logs")
+
+dir.create("question_4_python/output", showWarnings = FALSE)
+system2("python", "question_4_python/test_agent.py",
+        stdout = "question_4_python/output/test_agent_output.txt",
+        stderr = "")
