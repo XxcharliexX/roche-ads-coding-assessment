@@ -9,16 +9,50 @@ Pharmaverse SDTM, ADaM and TLG coding assessment, plus a Python GenAI question.
 | [`question_1_sdtm/`](question_1_sdtm) | Q1: SDTM DS domain with {sdtm.oak} | Creation script, output dataset, log |
 | [`question_2_adam/`](question_2_adam) | Q2: ADaM ADSL with {admiral} | Creation script, output dataset, log |
 | [`question_3_tlg/`](question_3_tlg) | Q3: TEAE summary table and plots | Table and plot scripts, HTML table, two PNGs, logs |
-| [`question_4_python/`](question_4_python) | Q4: GenAI clinical data assistant | _to do_ |
+| [`question_4_python/`](question_4_python) | Q4: GenAI clinical data assistant | Agent module, test script, AE data, requirements, test output |
 
 ## How to run
 
-1. Open `roche-ads-coding-assessment.Rproj` in RStudio (R 4.2.0 or later; built with R 4.6.2).
-2. Restore the package versions: `renv::restore()`.
-3. Run `source("run_all.R")` from the project root.
+### Requirements
+- R 4.2.0 or later (built with R 4.6.2) and RStudio
+- Python 3.9 or later (built with Python 3.12), for Question 4
+- A Google AI Studio API key, for Question 4
 
-`run_all.R` runs each script through {logrx} (`logrx::axecute()`), which writes a log to the question's `logs/`
-folder as evidence the code ran without errors. A single script can also be run on its own with `source()`.
+### 1. R packages (Questions 1–3)
+Open `roche-ads-coding-assessment.Rproj` in RStudio. {renv} activates automatically; install the recorded package
+versions with:
+```r
+renv::restore()
+```
+
+### 2. Python packages (Question 4)
+From the project root, in a terminal (e.g. RStudio's Terminal tab):
+```bash
+pip install -r question_4_python/requirements.txt
+```
+
+### 3. API key (Question 4)
+1. Create a free API key at [Google AI Studio](https://aistudio.google.com) (Get API key → Create API key).
+2. Save it as the environment variable `GOOGLE_API_KEY`. On Windows, in PowerShell:
+   ```powershell
+   setx GOOGLE_API_KEY "your-key"
+   ```
+3. Fully close and reopen RStudio and any terminals so they pick up the new variable. To check from R:
+   `nzchar(Sys.getenv("GOOGLE_API_KEY"))` should return `TRUE`.
+
+The key is only read from the environment and is never stored in this repository.
+
+### 4. Run everything
+In RStudio, from the project root:
+```r
+source("run_all.R")
+```
+`run_all.R` runs each R script through {logrx} (`logrx::axecute()`), which writes a log to the question's `logs/`
+folder as evidence the code ran without errors. It then runs the Question 4 test script and saves its printed
+output to `question_4_python/output/test_agent_output.txt`.
+
+Each script can also be run on its own: R scripts with `source()` from the project root, and Question 4 with
+`python question_4_python/test_agent.py`.
 
 ## Question 1: SDTM DS domain
 
@@ -111,3 +145,38 @@ Dose 96) and treatment-emergent AEs (TRTEMFL = "Y"). Screen failures are not in 
 
 **Checks:** the table's N, "Any TEAE" and SOC/term counts match independent {dplyr} counts. There are no ties at the
 10th place of the top-10 plot (17 subjects vs 14 for the 11th term).
+
+## Question 4: GenAI clinical data assistant (Python)
+
+**Files**
+- `clinical_agent.py`: the `ClinicalTrialDataAgent` class, the column schema and the prompt.
+- `test_agent.py`: runs three example questions and prints the results.
+- `adae.csv`: `pharmaversesdtm::ae` exported to CSV.
+- `requirements.txt`: Python packages (`pip install -r question_4_python/requirements.txt`).
+- `output/test_agent_output.txt`: the printed results of `test_agent.py`, saved by `run_all.R`.
+
+**How to run** (from the project root, e.g. in the RStudio Terminal tab):
+`python question_4_python/test_agent.py`
+
+**Flow: Prompt → Parse → Execute**
+1. **Schema:** a dictionary describes the columns the reviewer might mean: AESEV (severity/intensity),
+   AETERM (specific condition) and AESOC (body system).
+2. **Prompt:** the schema and the question are put into a prompt asking for JSON with `target_column` and
+   `filter_value`.
+3. **LLM:** the prompt goes to Gemini (`gemini-flash-lite-latest`, or the model in `GEMINI_MODEL`) through
+   LangChain's `ChatGoogleGenerativeAI`. It needs a Google AI Studio API key in the `GOOGLE_API_KEY` environment
+   variable.
+4. **Parse:** the reply is parsed with `json.loads()`, and the column is checked against the schema.
+5. **Execute:** a case-insensitive Pandas filter on that column returns the number of unique subjects (USUBJID)
+   and their IDs.
+
+The API key is read from the environment and is never stored in the repository.
+
+**Example results** (Gemini; subject counts match direct Pandas counts)
+| Question | Query | Subjects |
+|---|---|---|
+| Give me the subjects who had adverse events of Moderate severity | AESEV contains MODERATE | 136 |
+| Which patients had a Headache? | AETERM contains HEADACHE | 16 |
+| Who had any cardiac adverse events? | AESOC contains CARDIAC DISORDERS | 44 |
+
+The filter is a case-insensitive "contains", so a partial value such as "CARDIAC" would also match "CARDIAC DISORDERS".

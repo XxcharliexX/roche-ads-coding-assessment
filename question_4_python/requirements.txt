@@ -1,0 +1,2 @@
+pandas
+langchain-google-genai
